@@ -18,7 +18,7 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "start": "concurrently \"npm run start:server\" \"npm run start:client\""
+    "start": "concurrently \"npm run start -w server\" \"npm run start -w client\""
   },
   "dependencies": {
     "@reown/appkit": "^1.8.14",
@@ -34,6 +34,7 @@
     "x402-fetch": "^0.7.0"
   },
   "devDependencies": {
-    "concurrently": "^9.2.1"
+    "concurrently": "^9.2.1",
+    "tsx": "^4.20.6"
   }
 }
