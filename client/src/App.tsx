@@ -1,5 +1,6 @@
 import { baseSepolia } from '@reown/appkit/networks';
 import { useAppKit } from '@reown/appkit/react';
+import JsonView from '@uiw/react-json-view';
 import { useState } from 'react';
 import { useConnection, useWalletClient } from 'wagmi';
 import {
@@ -12,34 +13,57 @@ function App() {
   const { open } = useAppKit();
   const { address, chainId, isConnected } = useConnection();
   const { data: walletClient } = useWalletClient();
-  const [log, setLog] = useState<string>('');
+  const [log, setLog] = useState<unknown | null>(null);
 
   const callWithoutPayment = async () => {
-    setLog('Calling /paid-endpoint WITHOUT payment…');
+    setLog({
+      type: 'plain_fetch_start',
+      endpoint: '/paid-endpoint',
+      payment: false,
+    });
     try {
       const res = await fetch('http://localhost:4000/paid-endpoint');
       const text = await res.text();
-      setLog(`Plain fetch result:\n\nstatus = ${res.status}\n\nbody:\n${text}`);
+      setLog({
+        type: 'plain_fetch_result',
+        endpoint: '/paid-endpoint',
+        status: res.status,
+        body: text,
+      });
     } catch (e) {
-      setLog(`Plain fetch error: ${(e as Error).message}`);
+      setLog({
+        type: 'plain_fetch_error',
+        endpoint: '/paid-endpoint',
+        message: (e as Error).message,
+      });
     }
   };
 
   const callWithPayment = async () => {
     if (!isConnected || !walletClient) {
-      setLog('No wallet connected. Opening AppKit connect modal…');
+      setLog({
+        type: 'wallet_not_connected',
+        message: 'No wallet connected. Opening AppKit connect modal…',
+      });
       open();
       return;
     }
 
     if (chainId !== baseSepolia.id) {
-      setLog(
-        `Please switch your wallet to Base Sepolia (chainId ${baseSepolia.id}).`
-      );
+      setLog({
+        type: 'wrong_chain',
+        message: 'Please switch your wallet to Base Sepolia.',
+        requiredChainId: baseSepolia.id,
+        currentChainId: chainId,
+      });
       return;
     }
 
-    setLog('Calling /paid-endpoint WITH x402 using connected wallet…');
+    setLog({
+      type: 'x402_fetch_start',
+      endpoint: '/paid-endpoint',
+      payment: true,
+    });
 
     try {
       const fetchWithPay = wrapFetchWithPayment(
@@ -61,22 +85,19 @@ function App() {
         ? decodeXPaymentResponse(paymentHeader)
         : null;
 
-      setLog(
-        [
-          `x402-fetch result:`,
-          `status = ${response.status}`,
-          '',
-          'Response body:',
-          JSON.stringify(body, null, 2),
-          '',
-          paymentInfo
-            ? 'Payment info (decoded from x-payment-response):\n' +
-              JSON.stringify(paymentInfo, null, 2)
-            : 'No x-payment-response header found',
-        ].join('\n')
-      );
+      setLog({
+        type: 'x402_fetch_result',
+        endpoint: '/paid-endpoint',
+        status: response.status,
+        body,
+        paymentInfo,
+      });
     } catch (e) {
-      setLog(`x402 fetch error: ${(e as Error).message}`);
+      setLog({
+        type: 'x402_fetch_error',
+        endpoint: '/paid-endpoint',
+        message: (e as Error).message,
+      });
     }
   };
 
@@ -108,7 +129,7 @@ function App() {
         style={{
           marginTop: 16,
           padding: 12,
-          background: '#444',
+          background: '#eee',
           color: '#0ff',
           fontSize: 12,
           whiteSpace: 'pre-wrap',
@@ -116,7 +137,15 @@ function App() {
           textAlign: 'left',
         }}
       >
-        {log}
+        {log !== null ? (
+          <JsonView
+            enableClipboard={false}
+            displayObjectSize={false}
+            displayDataTypes={false}
+            value={log}
+            stringEllipsis={200}
+          />
+        ) : null}
       </pre>
     </>
   );
